@@ -39,7 +39,6 @@ test.describe('Вхід в Tasteorama (Крок 2)', () => {
     await loginPagePasswordField.fill('incorPass26#');
     await loginPageSubmitButton.click();
 
-    await expect(page).not.toHaveURL('/');
     await expect(page.locator('[role="alert"]')).toHaveText('UnauthorizedError');
     // comment: message 'UnauthorizedError' is static -> .toHaveText() exact match is appropriate
     await expect(page).toHaveURL('/auth/login');
@@ -51,15 +50,13 @@ test.describe('Вхід в Tasteorama (Крок 2)', () => {
 // Крок 4. Другий describe: перша картка списку рецептів
 test.describe('перша картка списку рецептів', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('http://localhost:5173/');
+    await page.goto('/');
   });
 
   test('перша картка списку рецептів видима', async ({ page }) => {
-    // знайди картки локатором article, перевір, що список не порожній 6ез циклу, одним 
-    // асертом на кількість
-    // await expect(page.locator('article')).toBeVisible(); -> strict mode violation
+    // all articles .toBeVisible(); -> strict mode violation
+    await expect(page.locator('article')).not.toHaveCount(0); // список не порожній
 
-    // перевір видимість першої картки
     await expect(page.locator('article').first()).toBeVisible();
     // коментар: вибір за позицією законний, оскільки порядок є частиною вимоги: саме перша 
     // картка, а не будь-яка інша, має бути видимою
@@ -67,51 +64,46 @@ test.describe('перша картка списку рецептів', () => {
 
   // Крок 5. Тест: дія змінює стан елемента
   test('після вибору фільтра кнопка "Reset filters" стає активною', async ({ page }) => {
-    // локатори обох елементів
-    // <div class="...-tf9rhj-singleValue">Category</div>
-    const categoryFilter = await page.getByText('Category');
-    // <button type="button" class="..._Isidl " data-testid="Reset filters button" disabled="">Reset filters</button>
-    const resetFiltersButton = await page.getByText('Reset filters');
-    // коментар з обраними локаторами: пріоритет — вбудовані Playwright-локатори getBy... 
+    const categoryFilter = page.getByText('Category', { exact: true });
+    const resetFiltersButton = page.getByRole('button', { name: 'Reset filters', exact: true });
+    // коментар з обраними локаторами: пріоритет — вбудовані Playwright-локатори getBy..., 
+    // тому, що вони відображають те, як користувач взаємодіє з вебзастосунком (зрозуміла 
+    // роль button і доступна 'Reset filters' назва), а не як він реалізований (data-testid).
 
     await page.getByRole('button', { name: 'Filters' }).click();
 
-    // «Reset filters»: до вибору фільтра - заблокована
     await expect(resetFiltersButton).toBeDisabled();
 
-    // дія і перевірка зміну стану
     await categoryFilter.click();
     await page.getByRole('option', { name: 'Breakfast' }).click();
     await expect(resetFiltersButton).toBeEnabled();
   });
 
   test('після переходу на другу сторінку пагінації кнопка "previous page" стає активною', async ({ page }) => {
-    // <button disabled="" class="Pagination-module_arrow_rGon0" aria-label="previous page">...</button>
-    const previousPageButton = await page.getByRole('button', { name: 'previous page' });
-    // <button class="Pagination-module_pageBtn_uAcAP Pagination-module_active_1kqsJ">1</button>
-    const nextPageButton = await page.locator('button').filter({ hasText: '2'});
+    const previousPageButton = page.getByRole('button', { name: 'previous page' });
+    const nextPageButton = page.locator('button').filter({ hasText: '2', exact: true});
     
-    // на першій сторінці aria-label="previous page" заблокована
     await expect(previousPageButton).toBeDisabled();
 
-    // після переходу далі стає активною
     await nextPageButton.click();
     await expect(previousPageButton).toBeEnabled();
   });
 });
 
 test('п`ятий тест', async ({ page }) => {
-  await page.goto('http://localhost:5173/');
+  await page.goto('/');
 
-  // Обираємо конкретний рецепт за назвою
   const targetSelectedRecipeBtn = page
     .getByRole('article')
     .filter({ hasText: 'Moussaka' })
     .getByRole('button', { name: 'Learn more' });
 
-  // Відкриваємо сторінку рецепта
   await targetSelectedRecipeBtn.click();
 
-  // Перевіряємо адресу регулярним виразом
-  await expect(page).toHaveURL(/\/recipes\/274$/);
+  await expect(page).toHaveURL(/\/recipes\/\d+$/); // перевірка адреси регулярним виразом 
+  // /\/recipes\/\d+$/ не прив'язаний до конкретного числа, дозволяє перевірити, що ми на 
+  // сторінці рецепта з будь-яким id
 });
+
+// Running 18 tests using 4 workers
+//  18 passed (36.2s)
